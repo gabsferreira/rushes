@@ -1,0 +1,53 @@
+{
+  "name": "rushes",
+  "version": "1.0.0",
+  "description": "Rushes from the terminal: share a footage folder or receive one, peer to peer",
+  "private": true,
+  "bin": "bin.mjs",
+  "upgrade": "pear://znznnwodjs6mieo5gtmtbj7wkjnzr1rpp7apzqhdaeh3bsrpbr8o",
+  "scripts": {
+    "format": "prettier . --write",
+    "lint": "prettier . --check && lunte",
+    "start": "bare bin.mjs --no-updates",
+    "make": "node scripts/make.js",
+    "make:darwin-arm64": "bare-build --standalone --host darwin-arm64 --out ./out/darwin-arm64 bin.mjs",
+    "make:darwin-x64": "bare-build --standalone --host darwin-x64 --out ./out/darwin-x64 bin.mjs",
+    "make:linux-arm64": "bare-build --standalone --host linux-arm64 --out ./out/linux-arm64 bin.mjs",
+    "make:linux-x64": "bare-build --standalone --host linux-x64 --out ./out/linux-x64 bin.mjs",
+    "make:win32-arm64": "bare-build --standalone --host win32-arm64 --out ./out/win32-arm64 bin.mjs",
+    "make:win32-x64": "bare-build --standalone --host win32-x64 --out ./out/win32-x64 bin.mjs"
+  },
+  "dependencies": {
+    "bare-os": "^3.9.4",
+    "bare-path": "^3.1.3",
+    "bare-process": "^4.5.1",
+    "bare-storage": "^1.1.1",
+    "corestore": "^7.16.1",
+    "framed-stream": "^1.0.1",
+    "graceful-goodbye": "^1.3.3",
+    "hyperswarm": "^4.17.2",
+    "paparam": "^1.15.0",
+    "pear-mobile": "^4.3.0",
+    "pear-runtime": "^1.4.0",
+    "ready-resource": "^1.2.0",
+    "rushes-core": "file:../core",
+    "which-runtime": "^1.4.0"
+  },
+  "devDependencies": {
+    "bare-build": "^1.7.0",
+    "bare-runtime": "^1.38.0",
+    "lunte": "^1.8.6",
+    "prettier": "^3.10.1",
+    "prettier-config-holepunch": "^2.0.0"
+  },
+  "author": "Gabs Ferreira",
+  "license": "Apache-2.0",
+  "imports": {
+    "pear-runtime": {
+      "ios": "pear-mobile",
+      "android": "pear-mobile",
+      "simulator": "pear-mobile",
+      "default": "pear-runtime"
+    }
+  }
+}

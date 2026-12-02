@@ -26,6 +26,9 @@ pear stage "$@" "$LINK" "$DEPLOY"
 if [[ " $* " != *" --dry-run "* ]]; then
   mkdir -p "$ROOT/../logs"
   pkill -f "pear seed --no-tty $LINK" || true
-  nohup pear seed --no-tty "$LINK" > "$ROOT/../logs/seed-app.log" 2>&1 &
+  nohup pear seed --no-tty "$LINK" > "$ROOT/../logs/seed-$(basename "$LINK").log" 2>&1 &
+  CLI_LINK=$(node -p "require('./cli/package.json').upgrade")
+  pkill -f "pear seed --no-tty $CLI_LINK" || true
+  nohup pear seed --no-tty "$CLI_LINK" > "$ROOT/../logs/seed-$(basename "$CLI_LINK").log" 2>&1 &
   echo "seeding $LINK (log: ../logs/seed-app.log)"
 fi
