@@ -196,6 +196,9 @@ function subCard(s, st = {}) {
   const files = s.files || []
   const done = files.filter((f) => f.done).length
   const current = st.current
+  const left = files.filter((f) => !f.done && (s.follow || (current && current.path === f.path)))
+  const remaining = left.reduce((n, f) => n + f.size, 0) - (current ? current.bytes : 0)
+  const eta = st.rate > 0 && remaining > 0 ? duration(remaining / st.rate) : null
   const rows = files
     .map((f) => {
       let status
@@ -222,6 +225,7 @@ function subCard(s, st = {}) {
       <span class="peers ${peers ? 'on' : ''}">${peers ? 'connected to sender' : 'looking for sender…'}</span>
       <span><b>${done}/${files.length}</b> clips</span>
       <span>received <b>${bytes(st.downloaded ?? 0)}</b>${st.rate ? ` · <b>${rate(st.rate)}</b>` : ''}</span>
+      ${eta ? `<span><b>${eta}</b> left</span>` : ''}
       <button class="ghost" data-act="open" data-path="${esc(s.dir)}">Open folder</button>
     </div>
     <label class="toggle"><input type="checkbox" data-act="follow" data-key="${s.key}" ${s.follow ? 'checked' : ''}/> Download new clips automatically</label>
@@ -240,6 +244,12 @@ function bytes(n = 0) {
 
 function rate(bps) {
   return ((bps * 8) / 1e6).toFixed(1) + ' Mbps'
+}
+
+function duration(sec) {
+  if (sec < 60) return Math.ceil(sec) + 's'
+  if (sec < 3600) return Math.floor(sec / 60) + 'm ' + String(Math.floor(sec % 60)).padStart(2, '0') + 's'
+  return Math.floor(sec / 3600) + 'h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + 'm'
 }
 
 function basename(p = '') {

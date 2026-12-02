@@ -41,7 +41,12 @@ const pear = new PearRuntime({ ...updaterConfig, swarm, store })
 swarm.on('connection', (connection) => store.replicate(connection))
 
 if (updaterConfig.updates !== false) {
-  swarm.join(pear.updater.drive.core.discoveryKey, { client: true, server: false })
+  const discovery = swarm.join(pear.updater.drive.core.discoveryKey, { client: true, server: false })
+  // Hyperswarm re-looks a topic up only every ~15 minutes. Until a seeder is
+  // found, look again every 15 s so a release lands while the app is open.
+  setInterval(() => {
+    if (pear.updater.drive.core.peers.length === 0) discovery.refresh().catch(() => {})
+  }, 15000)
 }
 
 pear.updater.on('error', (err) => send({ type: 'update', state: 'error', message: err.message }))
