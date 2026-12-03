@@ -174,7 +174,10 @@ class Rushes {
     const id = idEnc.normalize(key)
     if (this.subs.has(id)) return this._subInfo(this.subs.get(id))
 
-    const drive = new Hyperdrive(this.store, idEnc.decode(id))
+    // Hyperdrive closes the Corestore it is given, so hand it its own session:
+    // passing this.store would close the whole namespace (and the projects
+    // Hyperbee) the first time an incoming card is removed.
+    const drive = new Hyperdrive(this.store.session(), idEnc.decode(id))
     await drive.ready()
 
     const sub = {
