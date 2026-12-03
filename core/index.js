@@ -118,8 +118,10 @@ class Rushes {
       let files = 0
       let bytes = 0
       const added = []
+      const present = new Set()
       for await (const entry of s.local.list('/')) {
         if (isHidden(entry.key)) continue
+        present.add(entry.key)
         const size = entry.value.blob ? entry.value.blob.byteLength : 0
         files++
         bytes += size
@@ -134,12 +136,26 @@ class Rushes {
         await pipelinePromise(s.local.createReadStream(entry.key), s.drive.createWriteStream(entry.key))
         added.push({ path: entry.key, size })
       }
+      // A file deleted from the folder leaves the drive too, and its blocks are
+      // freed. An empty listing is skipped: it is more likely an unmounted card
+      // or disk than a folder someone emptied on purpose.
+      const removed = []
+      if (files > 0) {
+        for await (const entry of s.drive.list('/')) {
+          if (present.has(entry.key)) continue
+          await s.drive.clear(entry.key)
+          await s.drive.del(entry.key)
+          s.seen.delete(entry.key)
+          removed.push(entry.key)
+        }
+      }
       s.files = files
       s.bytes = bytes
       if (added.length) {
         this._watchUploads(s)
         this.emit({ type: 'share-added', folder: s.folder, files: added })
       }
+      if (removed.length) this.emit({ type: 'share-removed', folder: s.folder, files: removed })
     } catch (err) {
       this.emit({ type: 'error', message: `scan ${s.folder}: ${err.message}` })
     } finally {
@@ -264,6 +280,13 @@ class Rushes {
           files.push({ path: entry.key, size, done })
         }
         sub.files = files
+        const listed = new Set(files.map((f) => f.path))
+        sub.queue = sub.queue.filter((path) => listed.has(path))
+        // The sender removed the file being downloaded: its blocks are gone, so
+        // the stream would wait forever. Abort it and move on.
+        if (sub.current && !listed.has(sub.current.path) && sub.current.stream) {
+          sub.current.stream.destroy(new Error('removed by sender'))
+        }
         for (const f of files) {
           if (f.done) continue
           if (!sub.follow && !sub.wanted.has(f.path)) continue
@@ -290,7 +313,9 @@ class Rushes {
       while (sub.queue.length && this.subs.get(sub.key) === sub && !this.closing) {
         const path = sub.queue.shift()
         const file = sub.files.find((f) => f.path === path)
-        sub.current = { path, size: file ? file.size : 0, bytes: 0 }
+        if (!file) continue
+        const stream = sub.drive.createReadStream(path)
+        sub.current = { path, size: file.size, bytes: 0, stream }
         const counter = new Transform({
           transform(data, cb) {
             sub.current.bytes += data.byteLength
@@ -298,22 +323,25 @@ class Rushes {
             cb(null, data)
           }
         })
-        await pipelinePromise(
-          sub.drive.createReadStream(path),
-          counter,
-          sub.local.createWriteStream(path)
-        )
-        await sub.drive.clear(path)
+        try {
+          await pipelinePromise(stream, counter, sub.local.createWriteStream(path))
+          await sub.drive.clear(path)
+        } catch (err) {
+          sub.current = null
+          if (this.closing || this.subs.get(sub.key) !== sub) break
+          const gone = !sub.files.some((f) => f.path === path)
+          if (gone) await sub.local.del(path).catch(noop) // drop the half-written copy
+          else this.emit({ type: 'error', message: `download ${path}: ${err.message}` })
+          continue
+        }
         sub.wanted.delete(path)
-        if (file) file.done = true
+        file.done = true
         sub.current = null
-        this.emit({ type: 'file-done', key: sub.key, path, size: file ? file.size : 0 })
+        this.emit({ type: 'file-done', key: sub.key, path, size: file.size })
         this.emit({ type: 'files', key: sub.key, files: sub.files })
       }
-    } catch (err) {
-      if (!this.closing) this.emit({ type: 'error', message: `download ${sub.key}: ${err.message}` })
-      sub.current = null
     } finally {
+      sub.current = null
       sub.pumping = false
     }
   }
@@ -358,7 +386,7 @@ class Rushes {
         peers: sub.drive.core.peers.length,
         downloaded: sub.downloaded,
         rate: (sub.downloaded - sub.lastDownloaded) / seconds,
-        current: sub.current
+        current: sub.current && { path: sub.current.path, size: sub.current.size, bytes: sub.current.bytes }
       })
       sub.lastDownloaded = sub.downloaded
     }
