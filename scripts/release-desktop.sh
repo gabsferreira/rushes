@@ -4,6 +4,8 @@
 #   ./scripts/release-desktop.sh            stage for real
 #   ./scripts/release-desktop.sh --dry-run  show the diff only
 set -e
+# Always-on blind peer that mirrors both app links (DigitalOcean droplet, see README).
+BLIND_PEER=${BLIND_PEER:-i1s3wzw86d6khkbfcyax1a3ggfki18po86mpxcfhrgsbp3bfndny}
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 LINK=$(node -p "require('./desktop/package.json').upgrade")
@@ -26,9 +28,9 @@ pear stage "$@" "$LINK" "$DEPLOY"
 if [[ " $* " != *" --dry-run "* ]]; then
   mkdir -p "$ROOT/../logs"
   pkill -f "pear seed --no-tty $LINK" || true
-  nohup pear seed --no-tty "$LINK" > "$ROOT/../logs/seed-$(basename "$LINK").log" 2>&1 &
+  nohup pear seed --no-tty --blind-peer "$BLIND_PEER" "$LINK" > "$ROOT/../logs/seed-$(basename "$LINK").log" 2>&1 &
   CLI_LINK=$(node -p "require('./cli/package.json').upgrade")
   pkill -f "pear seed --no-tty $CLI_LINK" || true
-  nohup pear seed --no-tty "$CLI_LINK" > "$ROOT/../logs/seed-$(basename "$CLI_LINK").log" 2>&1 &
+  nohup pear seed --no-tty --blind-peer "$BLIND_PEER" "$CLI_LINK" > "$ROOT/../logs/seed-$(basename "$CLI_LINK").log" 2>&1 &
   echo "seeding $LINK (log: ../logs/seed-app.log)"
 fi

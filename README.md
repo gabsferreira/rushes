@@ -24,6 +24,12 @@ rushes get <key> ~/Edit/day1       # on the editor's machine
 rushes                             # keep seeding everything you shared
 ```
 
+## Always available
+
+Both `pear://` links are mirrored by a [blind peer](https://docs.pears.com/p2p/explanation/blind-peering/) on a small always-on server (`pear blind-peer start`, run as a systemd service), so the app installs and updates even when my laptop is closed. Releases register with it via `pear seed --blind-peer <key>`; it then holds and serves the app's cores like any other peer.
+
+Tested: with every local seeder and the Pear sidecar shut down, a client with empty storage connected only to the blind peer and pulled the 191 MB Electron framework from it in 12 s.
+
 ## How it works
 
 ```
@@ -46,7 +52,8 @@ cli/       terminal shell, from hello-pear-bare
 ## Known limits
 
 - The sender keeps a second copy: importing a folder writes its content into the local Corestore.
-- Something has to be online for a key to be reachable: the creator's machine, or an always-on seeder.
+- Something has to be online for a key to be reachable: the creator's machine, or an always-on seeder. The app links have a blind peer; footage folders don't use one yet.
+- Footage blocks are encrypted in transit but stored in the clear. Before mirroring footage to a blind peer, drives should use Hyperdrive's `encryptionKey`, so the blind peer can serve blocks it cannot read.
 - macOS builds are ad-hoc signed (no Apple Developer ID).
 
 ## License
