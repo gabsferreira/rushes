@@ -61,6 +61,12 @@ function onMessage(msg) {
       if (sub) sub.files = msg.files
       return render()
     }
+    case 'file-done':
+      // 1.2.0: tell the editor when a clip lands, even if Rushes is in the background.
+      try {
+        new Notification('Clip arrived', { body: msg.path.slice(1) + ' · ' + bytes(msg.size), silent: false })
+      } catch {}
+      return
     case 'stats':
       state.stats = msg
       return render()
