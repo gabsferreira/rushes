@@ -49,12 +49,20 @@ cli/       terminal shell, from hello-pear-bare
 - **Hyperswarm looks a topic up once, then about every 15 minutes.** If the editor opens the app before the creator has announced, they wait up to 15 minutes. While a drive has no peers, Rushes refreshes the lookup every 15 s (footage drives and the app's own update drive).
 - **`pear stage` restarts Pear's sidecar, which silently drops a running `pear seed`.** Nobody can fetch the release until the seeder is restarted. The release scripts restart it.
 
+Testing with my editor, on Windows, found three more. All three are fixed:
+
+- **Hyperdrive closes the Corestore you hand it.** Rushes opened incoming drives on its shared namespace, so removing one incoming folder closed storage for the whole app, and every action after that failed with `Corestore is closed`. Each drive now gets its own `store.session()`.
+- **Only one process can hold the storage, and a Corestore that fails to open closes itself for good.** On an update restart the new worker started while the old one was still closing a 13 GB store. It hit the lock, its store closed, nothing was restored, and the app looked empty. The worker now waits up to 30 s for the lock. This one would have broken the live update in the video.
+- **A shared folder that only ever grew.** The editor received my footage inside the folder they were sharing, so 722 clips streamed straight back to me. Deleting them didn't help, because the scan only added files. Deletions now propagate. The editor keeps whatever they already downloaded, and a download whose file disappears halfway is dropped instead of blocking the queue. An empty folder deletes nothing, because it could just be an unplugged card.
+
 ## Known limits
 
 - The sender keeps a second copy: importing a folder writes its content into the local Corestore.
 - Something has to be online for a key to be reachable: the creator's machine, or an always-on seeder. The app links have a blind peer; footage folders don't use one yet.
 - Footage blocks are encrypted in transit but stored in the clear. Before mirroring footage to a blind peer, drives should use Hyperdrive's `encryptionKey`, so the blind peer can serve blocks it cannot read.
 - macOS builds are ad-hoc signed (no Apple Developer ID).
+- Windows: every release also carries a win32-x64 build, and the app runs (tested sending and receiving with a Mac). But `pear install` on Windows installs an MSIX, which has to be signed with a certificate the machine trusts, and making one needs Windows tooling. Until then, Windows means the zipped build and no OTA updates.
+- Sending is one-way: files the editor adds don't come back. Next step is a reply drive the editor's app creates and announces over a Hypercore extension, with each side skipping what came from the other.
 
 ## License
 
