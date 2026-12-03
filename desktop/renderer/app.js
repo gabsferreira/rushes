@@ -3,6 +3,11 @@ const decoder = new TextDecoder('utf-8')
 const WORKER = '/workers/main.js'
 
 const $ = (id) => document.getElementById(id)
+
+// The 88px header inset only makes room for the macOS traffic lights.
+if (new URLSearchParams(location.search).get('platform') !== 'darwin') {
+  document.documentElement.classList.add('framed')
+}
 const state = { shares: new Map(), subs: new Map(), stats: { shares: [], subs: [] } }
 
 $('version').innerText = 'v' + bridge.pkg().version

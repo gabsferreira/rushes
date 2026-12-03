@@ -155,7 +155,9 @@ async function createWindow() {
     minWidth: 760,
     minHeight: 520,
     backgroundColor: '#111110',
-    titleBarStyle: 'hiddenInset',
+    // macOS: content under the traffic lights. Elsewhere hiddenInset would drop the
+    // window controls, so keep the normal frame and hide the menu bar.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }),
     webPreferences: {
       preload: path.join(__dirname, '..', 'electron', 'preload.js'),
       sandbox: true,
@@ -172,7 +174,9 @@ async function createWindow() {
     return
   }
 
-  await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
+  await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), {
+    query: { platform: process.platform }
+  })
 }
 
 ipcMain.handle('pear:applyUpdate', () => {
@@ -234,6 +238,9 @@ if (!lock) {
     const url = args.find((arg) => arg.startsWith(protocol + '://'))
     if (url) handleDeepLink(url)
   })
+
+  // Windows only shows notifications for an app with an AppUserModelID.
+  if (process.platform === 'win32') app.setAppUserModelId('com.gabsferreira.rushes')
 
   app.whenReady().then(() => {
     createWindow().catch((err) => {
